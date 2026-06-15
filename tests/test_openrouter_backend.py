@@ -150,6 +150,29 @@ def test_generate_stream_skips_non_dict_choice_entries() -> None:
     assert out == "ok"
 
 
+def test_generate_non_stream_parses_list_content_blocks() -> None:
+    payload = {
+        "choices": [
+            {
+                "message": {
+                    "content": [
+                        {"type": "text", "text": '{"say":"hi"}'},
+                        {"text": " ignored"},
+                    ]
+                }
+            }
+        ]
+    }
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = json.dumps(payload).encode()
+
+    with patch("agent_rpg.backends.openrouter.urlopen", return_value=mock_resp):
+        b = OpenRouterBackend(api_key="sk-or-test")
+        out = b.generate([{"role": "user", "content": "x"}], model_id="m")
+
+    assert out == '{"say":"hi"} ignored'
+
+
 def test_generate_non_stream_rejects_non_dict_message() -> None:
     """``message`` as a bare string must not crash with AttributeError."""
     payload = {"choices": [{"message": "not-an-object"}]}
