@@ -129,3 +129,78 @@ def test_memory_turns_zero_omits_prior_transcript(tmp_path: Path):
     assert len(backend.calls) >= 3
     user3 = backend.calls[2][0][1].get("content", "")
     assert "EARLY_UNIQUE_LINE" not in user3
+
+
+def test_parse_error_emits_error_event(tmp_path: Path) -> None:
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+    s.orchestration.enable_thought_phase = False
+    backend = FakeLLMBackend(
+        responses=["not valid json at all"] * 4,
+    )
+    SimulationEngine(s).run(backend, output_dir=tmp_path, run_id="pe")
+    events = iter_events_jsonl(tmp_path / "pe" / "events.jsonl")
+    errors = [e for e in events if e.event_type == "error"]
+    assert len(errors) >= 1
+    assert all(e.payload["stage"] == "parse" for e in errors)
+
+
+def test_max_rounds_emits_simulation_end(tmp_path: Path) -> None:
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.stop_phrase = None
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+    s.orchestration.enable_thought_phase = False
+
+    def fac(_i: int, _msgs: list[dict[str, str]]) -> str:
+        return '{"thought":"","say":"keep going","directed_at":null}'
+
+    backend = FakeLLMBackend(factory=fac)
+    SimulationEngine(s).run(backend, output_dir=tmp_path, run_id="mr")
+    events = iter_events_jsonl(tmp_path / "mr" / "events.jsonl")
+    assert any(
+        e.event_type == "system"
+        and e.payload.get("message") == "simulation_end"
+        and e.payload.get("reason") == "max_rounds"
+        for e in events
+    )
+
+
+def test_on_event_callback_invoked(tmp_path: Path) -> None:
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+    s.orchestration.enable_thought_phase = False
+    seen: list[str] = []
+
+    def fac(_i: int, _msgs: list[dict[str, str]]) -> str:
+        return '{"thought":"","say":"ok","directed_at":null}'
+
+    backend = FakeLLMBackend(factory=fac)
+    SimulationEngine(s).run(
+        backend,
+        output_dir=tmp_path,
+        run_id="cb",
+        on_event=lambda e: seen.append(e.event_type),
+    )
+    assert "system" in seen
+    assert "message" in seen
+
+
+def test_thought_events_when_enabled(tmp_path: Path) -> None:
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+    s.orchestration.enable_thought_phase = True
+    s.agents[0].log_thoughts = True
+
+    def fac(_i: int, _msgs: list[dict[str, str]]) -> str:
+        return '{"thought":"inner monologue","say":"spoken line","directed_at":null}'
+
+    backend = FakeLLMBackend(factory=fac)
+    SimulationEngine(s).run(backend, output_dir=tmp_path, run_id="th")
+    events = iter_events_jsonl(tmp_path / "th" / "events.jsonl")
+    thoughts = [e for e in events if e.event_type == "thought"]
+    assert len(thoughts) >= 1
+    assert thoughts[0].payload["text"] == "inner monologue"
