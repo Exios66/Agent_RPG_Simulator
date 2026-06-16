@@ -34,7 +34,16 @@ def test_assign_empty_pool_falls_back_to_default():
 
 def test_set_router_model_if_reactive_sets_once():
     scenario = build_random_scenario(seed=4, num_agents=2, max_rounds=1, turn_order="reactive")
-    scenario.orchestration.reactive_router_model_id = None
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_reactive_scenario_leaves_router_unset_until_explicit():
+    """Pool assignment + set_router must not be blocked by a stale build-time router id."""
+    scenario = build_random_scenario(seed=5, num_agents=3, max_rounds=1, turn_order="reactive")
+    assert scenario.orchestration.reactive_router_model_id is None
+    pool = ["Qwen/Qwen2.5-7B-Instruct", "meta-llama/Meta-Llama-3-8B-Instruct"]
+    assign_models_to_agents(scenario, pool, strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == pool[0]
