@@ -129,3 +129,69 @@ def test_memory_turns_zero_omits_prior_transcript(tmp_path: Path):
     assert len(backend.calls) >= 3
     user3 = backend.calls[2][0][1].get("content", "")
     assert "EARLY_UNIQUE_LINE" not in user3
+
+
+def test_engine_emits_parse_error_event(tmp_path: Path):
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.enable_thought_phase = False
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+    backend = FakeLLMBackend(responses=["not valid json"] * 2)
+    SimulationEngine(s).run(backend, output_dir=tmp_path, run_id="pe")
+    events = iter_events_jsonl(tmp_path / "pe" / "events.jsonl")
+    errors = [e for e in events if e.event_type == "error"]
+    assert len(errors) >= 1
+    assert errors[0].payload.get("stage") == "parse"
+
+
+def test_engine_max_rounds_emits_simulation_end(tmp_path: Path):
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.enable_thought_phase = False
+    s.orchestration.max_rounds = 2
+    s.world.max_rounds = 2
+    s.orchestration.stop_phrase = ""
+    backend = FakeLLMBackend(
+        responses=['{"thought":"","say":"continue","directed_at":null}'] * 20,
+    )
+    SimulationEngine(s).run(backend, output_dir=tmp_path, run_id="mr")
+    events = iter_events_jsonl(tmp_path / "mr" / "events.jsonl")
+    end_ev = [
+        e
+        for e in events
+        if e.event_type == "system" and e.payload.get("reason") == "max_rounds"
+    ]
+    assert len(end_ev) == 1
+
+
+def test_engine_on_event_callback(tmp_path: Path):
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.enable_thought_phase = False
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+    received: list[str] = []
+    backend = FakeLLMBackend(
+        responses=['{"thought":"","say":"hi","directed_at":null}'] * 2,
+    )
+
+    def on_event(ev):
+        received.append(ev.event_type)
+
+    SimulationEngine(s).run(
+        backend, output_dir=tmp_path, run_id="cb", on_event=on_event
+    )
+    assert "message" in received
+
+
+def test_engine_thought_event_when_enabled(tmp_path: Path):
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.enable_thought_phase = True
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+    backend = FakeLLMBackend(
+        responses=['{"thought":"planning","say":"hello","directed_at":null}'] * 2,
+    )
+    SimulationEngine(s).run(backend, output_dir=tmp_path, run_id="th")
+    events = iter_events_jsonl(tmp_path / "th" / "events.jsonl")
+    thoughts = [e for e in events if e.event_type == "thought"]
+    assert len(thoughts) >= 1
+    assert thoughts[0].payload.get("text") == "planning"
