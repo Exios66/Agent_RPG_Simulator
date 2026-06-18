@@ -31,3 +31,9 @@ def test_warn_if_not_hf_router() -> None:
     )
     assert bad == [DEFAULT_INSTRUCT_MODEL_ID]
     assert warn_if_not_hf_router([DEFAULT_INSTRUCT_MODEL_ID], execution_mode="local") == []
+
+
+def test_default_model_id_for_execution_aliases() -> None:
+    assert default_model_id_for_execution("hf") == DEFAULT_HF_INFERENCE_MODEL_ID
+    assert default_model_id_for_execution("  HF_INFERENCE  ") == DEFAULT_HF_INFERENCE_MODEL_ID
+    assert default_model_id_for_execution("huggingface") == DEFAULT_HF_INFERENCE_MODEL_ID
