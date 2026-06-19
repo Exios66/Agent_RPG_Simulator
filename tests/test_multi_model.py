@@ -34,7 +34,25 @@ def test_assign_empty_pool_falls_back_to_default():
 
 def test_set_router_model_if_reactive_sets_once():
     scenario = build_random_scenario(seed=4, num_agents=2, max_rounds=1, turn_order="reactive")
-    scenario.orchestration.reactive_router_model_id = None
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_reactive_router_follows_pool_after_assign():
+    """Router must not stay on build-time default when agents get HF-router models from a pool."""
+    from agent_rpg.model_catalog import DEFAULT_HF_INFERENCE_MODEL_ID, DEFAULT_INSTRUCT_MODEL_ID
+
+    scenario = build_random_scenario(
+        seed=5,
+        num_agents=2,
+        max_rounds=1,
+        turn_order="reactive",
+        model_id=DEFAULT_INSTRUCT_MODEL_ID,
+    )
+    assert scenario.orchestration.reactive_router_model_id is None
+    pool = [DEFAULT_HF_INFERENCE_MODEL_ID, "meta-llama/Meta-Llama-3-8B-Instruct"]
+    assign_models_to_agents(scenario, pool, strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == DEFAULT_HF_INFERENCE_MODEL_ID
+    assert scenario.agents[0].model_id == DEFAULT_HF_INFERENCE_MODEL_ID
