@@ -124,7 +124,7 @@ def build_live_spectator_widgets() -> LiveSpectatorWidgets:
             if labels
             else None,
             description=f"Agent {i + 1}",
-            layout=_CTRL_LAYOUT,
+            layout=W.Layout(width="auto", min_width="28em"),
         )
         for i in range(MAX_AGENT_SLOTS)
     ]
