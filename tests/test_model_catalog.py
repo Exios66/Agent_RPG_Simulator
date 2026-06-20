@@ -1,9 +1,15 @@
+import pytest
+
 from agent_rpg.model_catalog import (
     DEFAULT_HF_INFERENCE_MODEL_ID,
     DEFAULT_INSTRUCT_MODEL_ID,
     HF_ROUTER_INSTRUCT_MODEL_IDS,
+    SMALL_INSTRUCT_MODELS,
     default_model_id_for_execution,
     hf_router_model_entries,
+    label_to_id_map,
+    labels_by_id,
+    model_ids_for_widgets,
     warn_if_not_hf_router,
 )
 
@@ -31,3 +37,21 @@ def test_warn_if_not_hf_router() -> None:
     )
     assert bad == [DEFAULT_INSTRUCT_MODEL_ID]
     assert warn_if_not_hf_router([DEFAULT_INSTRUCT_MODEL_ID], execution_mode="local") == []
+
+
+@pytest.mark.parametrize(
+    "mode",
+    ["hf", "hf_inference", "huggingface", " HF "],
+)
+def test_default_model_id_for_execution_hf_aliases(mode: str) -> None:
+    assert default_model_id_for_execution(mode) == DEFAULT_HF_INFERENCE_MODEL_ID
+
+
+def test_widget_maps_cover_catalog() -> None:
+    widget_pairs = model_ids_for_widgets()
+    by_id = labels_by_id()
+    to_id = label_to_id_map()
+    assert len(widget_pairs) == len(SMALL_INSTRUCT_MODELS)
+    for label, repo_id in widget_pairs:
+        assert by_id[repo_id] == label
+        assert to_id[label] == repo_id
