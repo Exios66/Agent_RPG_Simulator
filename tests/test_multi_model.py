@@ -34,7 +34,26 @@ def test_assign_empty_pool_falls_back_to_default():
 
 def test_set_router_model_if_reactive_sets_once():
     scenario = build_random_scenario(seed=4, num_agents=2, max_rounds=1, turn_order="reactive")
-    scenario.orchestration.reactive_router_model_id = None
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_reactive_router_follows_pool_after_assign():
+    """Router must not stay on DEFAULT_INSTRUCT_MODEL_ID when agents use HF router pool."""
+    from agent_rpg.model_catalog import DEFAULT_HF_INFERENCE_MODEL_ID, DEFAULT_INSTRUCT_MODEL_ID
+
+    scenario = build_random_scenario(seed=5, num_agents=3, max_rounds=1, turn_order="reactive")
+    assert scenario.orchestration.reactive_router_model_id is None
+    assign_models_to_agents(scenario, [DEFAULT_HF_INFERENCE_MODEL_ID], strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == DEFAULT_HF_INFERENCE_MODEL_ID
+    assert scenario.orchestration.reactive_router_model_id != DEFAULT_INSTRUCT_MODEL_ID
+
+
+def test_set_router_model_if_reactive_preserves_yaml_when_omitted():
+    scenario = build_random_scenario(seed=6, num_agents=2, max_rounds=1, turn_order="reactive")
+    scenario.orchestration.reactive_router_model_id = "yaml-router"
+    assign_models_to_agents(scenario, ["agent-a", "agent-b"], strategy="rotate")
+    set_router_model_if_reactive(scenario)
+    assert scenario.orchestration.reactive_router_model_id == "yaml-router"
