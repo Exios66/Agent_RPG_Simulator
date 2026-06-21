@@ -38,3 +38,26 @@ def test_set_router_model_if_reactive_sets_once():
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_reactive_router_follows_pool_after_assignment():
+    """Router must not stay on build-time default when agents get a different pool model."""
+    scenario = build_random_scenario(
+        seed=5,
+        num_agents=2,
+        max_rounds=1,
+        turn_order="reactive",
+        model_id=DEFAULT_INSTRUCT_MODEL_ID,
+    )
+    pool = ["Qwen/Qwen2.5-7B-Instruct"]
+    assign_models_to_agents(scenario, pool, strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert all(a.model_id == "Qwen/Qwen2.5-7B-Instruct" for a in scenario.agents)
+    assert scenario.orchestration.reactive_router_model_id == "Qwen/Qwen2.5-7B-Instruct"
+
+
+def test_reactive_router_explicit_model_id_overrides_stale_value():
+    scenario = build_random_scenario(seed=6, num_agents=2, max_rounds=1, turn_order="reactive")
+    scenario.orchestration.reactive_router_model_id = DEFAULT_INSTRUCT_MODEL_ID
+    set_router_model_if_reactive(scenario, "Qwen/Qwen2.5-7B-Instruct")
+    assert scenario.orchestration.reactive_router_model_id == "Qwen/Qwen2.5-7B-Instruct"
