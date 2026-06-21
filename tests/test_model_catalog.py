@@ -17,6 +17,9 @@ def test_hf_and_local_defaults_differ() -> None:
 def test_default_model_id_for_execution() -> None:
     assert default_model_id_for_execution("HF Inference API") == DEFAULT_HF_INFERENCE_MODEL_ID
     assert default_model_id_for_execution("Local Transformers") == DEFAULT_INSTRUCT_MODEL_ID
+    assert default_model_id_for_execution("hf") == DEFAULT_HF_INFERENCE_MODEL_ID
+    assert default_model_id_for_execution("hf_inference") == DEFAULT_HF_INFERENCE_MODEL_ID
+    assert default_model_id_for_execution("local") == DEFAULT_INSTRUCT_MODEL_ID
 
 
 def test_hf_router_entries_are_catalog_subset() -> None:
