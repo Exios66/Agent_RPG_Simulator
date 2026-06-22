@@ -337,7 +337,8 @@ def build_random_scenario(
         enable_thought_phase=thought,
         memory_turns=int(mem),
         stop_phrase=stop,
-        reactive_router_model_id=mid if order == "reactive" else None,
+        # Leave unset so ``set_router_model_if_reactive`` / engine can use post-pool agent models.
+        reactive_router_model_id=None,
     )
 
     return ScenarioConfig(world=world, agents=agents, orchestration=orch)
