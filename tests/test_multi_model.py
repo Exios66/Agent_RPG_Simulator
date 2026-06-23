@@ -38,3 +38,22 @@ def test_set_router_model_if_reactive_sets_once():
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_reactive_router_tracks_pool_after_assign():
+    """Reactive HF runs must not keep the build-time 1.5B default on the router after pool assign."""
+    scenario = build_random_scenario(seed=4, num_agents=2, max_rounds=1, turn_order="reactive")
+    assert scenario.orchestration.reactive_router_model_id is None
+    pool = ["Qwen/Qwen2.5-7B-Instruct", "meta-llama/Meta-Llama-3-8B-Instruct"]
+    assign_models_to_agents(scenario, pool, strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == pool[0]
+    assert scenario.orchestration.reactive_router_model_id != DEFAULT_INSTRUCT_MODEL_ID
+
+
+def test_set_router_model_if_reactive_overrides_stale_yaml_router():
+    scenario = build_random_scenario(seed=4, num_agents=2, max_rounds=1, turn_order="reactive")
+    scenario.orchestration.reactive_router_model_id = DEFAULT_INSTRUCT_MODEL_ID
+    assign_models_to_agents(scenario, ["Qwen/Qwen2.5-7B-Instruct"], strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == "Qwen/Qwen2.5-7B-Instruct"
