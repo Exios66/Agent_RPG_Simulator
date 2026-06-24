@@ -337,7 +337,9 @@ def build_random_scenario(
         enable_thought_phase=thought,
         memory_turns=int(mem),
         stop_phrase=stop,
-        reactive_router_model_id=mid if order == "reactive" else None,
+        # Leave router unset when ``model_id`` was not passed so ``set_router_model_if_reactive``
+        # can apply the pool after ``assign_models_to_agents`` (pinned 1.5B breaks HF reactive runs).
+        reactive_router_model_id=mid if (order == "reactive" and model_id is not None) else None,
     )
 
     return ScenarioConfig(world=world, agents=agents, orchestration=orch)
