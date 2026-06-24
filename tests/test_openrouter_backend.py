@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from urllib.error import HTTPError
+from io import BytesIO
+from urllib.error import HTTPError, URLError
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -194,6 +195,54 @@ def test_generate_stream_skips_non_object_sse_payload() -> None:
         )
 
     assert out == "ok"
+
+
+def test_generate_non_stream_list_content_text_blocks() -> None:
+    """Multimodal/list ``message.content`` must concatenate text blocks (OpenAI-style)."""
+    payload = {
+        "choices": [
+            {
+                "message": {
+                    "content": [
+                        {"text": "part1"},
+                        {"type": "text", "text": "part2"},
+                    ]
+                }
+            }
+        ]
+    }
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = json.dumps(payload).encode()
+
+    with patch("agent_rpg.backends.openrouter.urlopen", return_value=mock_resp):
+        b = OpenRouterBackend(api_key="sk-or-test")
+        out = b.generate([{"role": "user", "content": "x"}], model_id="m")
+
+    assert out == "part1part2"
+
+
+def test_generate_http_error_wraps_status_and_body() -> None:
+    err = HTTPError(
+        url="https://openrouter.ai/api/v1/chat/completions",
+        code=401,
+        msg="Unauthorized",
+        hdrs={},
+        fp=BytesIO(b'{"error":"invalid key"}'),
+    )
+    with patch("agent_rpg.backends.openrouter.urlopen", side_effect=err):
+        b = OpenRouterBackend(api_key="sk-or-test")
+        with pytest.raises(RuntimeError, match="HTTP 401"):
+            b.generate([{"role": "user", "content": "x"}], model_id="m")
+
+
+def test_generate_url_error_wraps_reason() -> None:
+    with patch(
+        "agent_rpg.backends.openrouter.urlopen",
+        side_effect=URLError("connection refused"),
+    ):
+        b = OpenRouterBackend(api_key="sk-or-test")
+        with pytest.raises(RuntimeError, match="OpenRouter request failed"):
+            b.generate([{"role": "user", "content": "x"}], model_id="m")
 
 
 def test_generate_stream_skips_non_dict_delta() -> None:
