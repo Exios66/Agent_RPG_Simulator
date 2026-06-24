@@ -39,11 +39,19 @@ def assign_models_to_agents(
 
 
 def set_router_model_if_reactive(scenario: ScenarioConfig, model_id: str | None = None) -> None:
-    """If turn order is reactive and router model unset, use ``model_id`` or first agent's model."""
+    """If turn order is reactive, set router model from ``model_id`` or first agent's model.
+
+    When ``model_id`` is passed explicitly, always apply it (e.g. after ``assign_models_to_agents``).
+    When omitted, only fill in if the router model is still unset.
+    """
     if scenario.orchestration.turn_order != "reactive":
+        return
+    resolved = model_id or (
+        scenario.agents[0].model_id if scenario.agents else DEFAULT_INSTRUCT_MODEL_ID
+    )
+    if model_id is not None:
+        scenario.orchestration.reactive_router_model_id = resolved
         return
     if scenario.orchestration.reactive_router_model_id is not None:
         return
-    scenario.orchestration.reactive_router_model_id = model_id or (
-        scenario.agents[0].model_id if scenario.agents else DEFAULT_INSTRUCT_MODEL_ID
-    )
+    scenario.orchestration.reactive_router_model_id = resolved
