@@ -196,6 +196,64 @@ def test_generate_stream_skips_non_object_sse_payload() -> None:
     assert out == "ok"
 
 
+def test_generate_non_stream_list_content_type_text_blocks() -> None:
+    payload = {
+        "choices": [
+            {
+                "message": {
+                    "content": [
+                        {"type": "text", "text": "alpha"},
+                        {"type": "text", "text": "beta"},
+                    ]
+                }
+            }
+        ]
+    }
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = json.dumps(payload).encode()
+
+    with patch("agent_rpg.backends.openrouter.urlopen", return_value=mock_resp):
+        b = OpenRouterBackend(api_key="sk-or-test")
+        out = b.generate([{"role": "user", "content": "x"}], model_id="m")
+
+    assert out == "alphabeta"
+
+
+def test_generate_sends_optional_openrouter_headers() -> None:
+    payload = {"choices": [{"message": {"content": "ok"}}]}
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = json.dumps(payload).encode()
+
+    with patch("agent_rpg.backends.openrouter.urlopen", return_value=mock_resp) as m_url:
+        b = OpenRouterBackend(
+            api_key="sk-or-test",
+            http_referer="https://example.test",
+            app_title="Agent RPG",
+        )
+        b.generate([{"role": "user", "content": "x"}], model_id="m", top_p=0.9)
+
+    req = m_url.call_args[0][0]
+    body = json.loads(req.data.decode())
+    assert req.headers["Http-referer"] == "https://example.test"
+    assert req.headers["X-title"] == "Agent RPG"
+    assert body["top_p"] == 0.9
+
+
+def test_generate_http_error_wraps_with_runtime_error() -> None:
+    err = HTTPError(
+        url="https://openrouter.ai/api/v1/chat/completions",
+        code=401,
+        msg="Unauthorized",
+        hdrs=None,
+        fp=MagicMock(read=MagicMock(return_value=b'{"error":"bad key"}')),
+    )
+
+    with patch("agent_rpg.backends.openrouter.urlopen", side_effect=err):
+        b = OpenRouterBackend(api_key="sk-or-test")
+        with pytest.raises(RuntimeError, match="OpenRouter HTTP 401"):
+            b.generate([{"role": "user", "content": "x"}], model_id="m")
+
+
 def test_generate_stream_skips_non_dict_delta() -> None:
     lines = [
         b'data: {"choices":[{"delta":"bad"},{"delta":{"content":"x"}}]}\n',
