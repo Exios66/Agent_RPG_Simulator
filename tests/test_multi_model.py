@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import random
 
-from agent_rpg.model_catalog import DEFAULT_INSTRUCT_MODEL_ID
+from agent_rpg.model_catalog import (
+    DEFAULT_HF_INFERENCE_MODEL_ID,
+    DEFAULT_INSTRUCT_MODEL_ID,
+)
 from agent_rpg.multi_model import assign_models_to_agents, set_router_model_if_reactive
 from agent_rpg.random_scenario import build_random_scenario
 
@@ -32,9 +35,30 @@ def test_assign_empty_pool_falls_back_to_default():
     assert all(a.model_id == DEFAULT_INSTRUCT_MODEL_ID for a in scenario.agents)
 
 
-def test_set_router_model_if_reactive_sets_once():
+def test_set_router_model_if_reactive_applies_explicit_model_id():
     scenario = build_random_scenario(seed=4, num_agents=2, max_rounds=1, turn_order="reactive")
-    scenario.orchestration.reactive_router_model_id = None
+    scenario.orchestration.reactive_router_model_id = DEFAULT_INSTRUCT_MODEL_ID
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_reactive_pool_assign_updates_router_after_build():
+    """Notebook 08 path: reactive + HF pool must not leave router on local-only 1.5B."""
+    scenario = build_random_scenario(seed=5, num_agents=3, max_rounds=2, turn_order="reactive")
+    assert scenario.orchestration.reactive_router_model_id is None
+    assign_models_to_agents(scenario, [DEFAULT_HF_INFERENCE_MODEL_ID], strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == DEFAULT_HF_INFERENCE_MODEL_ID
+    assert all(a.model_id == DEFAULT_HF_INFERENCE_MODEL_ID for a in scenario.agents)
+
+
+def test_reactive_explicit_model_id_pins_router_at_build():
+    scenario = build_random_scenario(
+        seed=6,
+        num_agents=2,
+        max_rounds=1,
+        turn_order="reactive",
+        model_id="custom/explicit",
+    )
+    assert scenario.orchestration.reactive_router_model_id == "custom/explicit"
