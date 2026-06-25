@@ -133,6 +133,63 @@ def test_generate_stream_skips_null_choice() -> None:
     assert out == "ok"
 
 
+def test_generate_stream_uses_message_content_when_delta_missing() -> None:
+    fake_client = MagicMock()
+    fake_client.chat_completion.return_value = [
+        _chunk(message_content="via-message"),
+    ]
+
+    with patch("agent_rpg.backends.hf_inference.InferenceClient", return_value=fake_client):
+        b = HuggingFaceInferenceBackend(token="hf_test")
+        out = b.generate(
+            [{"role": "user", "content": "x"}],
+            model_id="dummy/model",
+            stream=True,
+        )
+
+    assert out == "via-message"
+
+
+def test_generate_stream_invokes_chunk_callback() -> None:
+    fake_client = MagicMock()
+    fake_client.chat_completion.return_value = [
+        _chunk("a"),
+        _chunk("b"),
+    ]
+    seen: list[str] = []
+
+    with patch("agent_rpg.backends.hf_inference.InferenceClient", return_value=fake_client):
+        b = HuggingFaceInferenceBackend(token="hf_test")
+        out = b.generate(
+            [{"role": "user", "content": "x"}],
+            model_id="dummy/model",
+            stream=True,
+            chunk_callback=seen.append,
+        )
+
+    assert out == "ab"
+    assert seen == ["a", "b"]
+
+
+def test_generate_passes_top_p_and_base_url() -> None:
+    completion = MagicMock()
+    completion.choices = [MagicMock(message=MagicMock(content="ok"))]
+    fake_client = MagicMock()
+    fake_client.chat_completion.return_value = completion
+
+    with patch("agent_rpg.backends.hf_inference.InferenceClient", return_value=fake_client) as m_cls:
+        b = HuggingFaceInferenceBackend(token="hf_test", base_url="https://custom.hf.test")
+        out = b.generate(
+            [{"role": "user", "content": "x"}],
+            model_id="dummy/model",
+            top_p=0.5,
+        )
+
+    assert out == "ok"
+    m_cls.assert_called_once_with(token="hf_test", base_url="https://custom.hf.test")
+    assert fake_client.chat_completion.call_args.kwargs["top_p"] == 0.5
+
+
 def test_generate_non_stream_list_content_blocks() -> None:
     completion = MagicMock()
     completion.choices = [
