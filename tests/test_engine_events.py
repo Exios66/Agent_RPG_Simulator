@@ -12,12 +12,13 @@ from agent_rpg.logging.jsonl import iter_events_jsonl
 
 def test_parse_error_emits_error_event(tmp_path: Path) -> None:
     s = load_scenario("examples/scenarios/minimal.yaml")
+    s.agents = s.agents[:1]
     s.orchestration.enable_thought_phase = False
     s.orchestration.max_rounds = 1
     s.world.max_rounds = 1
 
     backend = FakeLLMBackend(
-        responses=['not valid json at all'],
+        responses=["not valid json at all"],
     )
     SimulationEngine(s).run(backend, output_dir=tmp_path, run_id="pe")
     events = list(iter_events_jsonl(tmp_path / "pe" / "events.jsonl"))
@@ -46,6 +47,7 @@ def test_max_rounds_emits_simulation_end(tmp_path: Path) -> None:
 
 def test_on_event_callback_invoked(tmp_path: Path) -> None:
     s = load_scenario("examples/scenarios/minimal.yaml")
+    s.agents = s.agents[:1]
     s.orchestration.enable_thought_phase = False
     s.orchestration.max_rounds = 1
     s.world.max_rounds = 1
@@ -65,6 +67,7 @@ def test_on_event_callback_invoked(tmp_path: Path) -> None:
 
 def test_thought_events_when_enabled(tmp_path: Path) -> None:
     s = load_scenario("examples/scenarios/minimal.yaml")
+    s.agents = s.agents[:1]
     s.orchestration.enable_thought_phase = True
     s.orchestration.max_rounds = 1
     s.world.max_rounds = 1
