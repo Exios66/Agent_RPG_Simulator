@@ -38,3 +38,33 @@ def test_set_router_model_if_reactive_sets_once():
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_set_router_model_if_reactive_overrides_stale_default():
+    """Pool assign must not leave router on local default when explicit model_id is passed."""
+    scenario = build_random_scenario(
+        seed=5,
+        num_agents=2,
+        max_rounds=1,
+        turn_order="reactive",
+        model_id=DEFAULT_INSTRUCT_MODEL_ID,
+    )
+    assert scenario.orchestration.reactive_router_model_id == DEFAULT_INSTRUCT_MODEL_ID
+    pool = ["Qwen/Qwen2.5-7B-Instruct", "meta-llama/Meta-Llama-3-8B-Instruct"]
+    assign_models_to_agents(scenario, pool, strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == pool[0]
+
+
+def test_assign_models_updates_reactive_router_from_pool():
+    scenario = build_random_scenario(
+        seed=6,
+        num_agents=2,
+        max_rounds=1,
+        turn_order="reactive",
+        model_id=DEFAULT_INSTRUCT_MODEL_ID,
+    )
+    pool = ["hub/router-a", "hub/router-b"]
+    assign_models_to_agents(scenario, pool, strategy="rotate")
+    set_router_model_if_reactive(scenario, pool[0])
+    assert scenario.orchestration.reactive_router_model_id == "hub/router-a"
