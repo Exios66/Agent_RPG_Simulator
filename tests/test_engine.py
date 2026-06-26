@@ -34,6 +34,41 @@ def test_engine_round_robin_stop_phrase(tmp_path: Path):
     assert any(e.event_type == "system" and e.payload.get("message") == "stopped_by_phrase" for e in events)
 
 
+def test_sqlite_rerun_same_run_id_replaces_prior_rows(tmp_path: Path):
+    """SQLite must not append stale rows when JSONL is truncated for the same run_id."""
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.enable_thought_phase = False
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+
+    def fac(_i: int, _msgs: list[dict[str, str]]) -> str:
+        return '{"thought":"","say":"ok","directed_at":null}'
+
+    backend = FakeLLMBackend(factory=fac)
+    db = tmp_path / "mirror.sqlite"
+    eng = SimulationEngine(s)
+    eng.run(backend, output_dir=tmp_path, run_id="repeat", sqlite_path=db)
+
+    import sqlite3
+
+    con = sqlite3.connect(db)
+    n_after_first = con.execute(
+        "select count(*) from events where run_id = ?", ("repeat",)
+    ).fetchone()[0]
+    con.close()
+
+    eng.run(backend, output_dir=tmp_path, run_id="repeat", sqlite_path=db)
+
+    con = sqlite3.connect(db)
+    n_after_second = con.execute(
+        "select count(*) from events where run_id = ?", ("repeat",)
+    ).fetchone()[0]
+    con.close()
+
+    assert n_after_first >= 1
+    assert n_after_second == n_after_first
+
+
 def test_engine_sqlite_mirror(tmp_path: Path):
     s = load_scenario("examples/scenarios/minimal.yaml")
     s.orchestration.enable_thought_phase = False
