@@ -16,11 +16,11 @@ def test_engine_emits_parse_error_event(tmp_path: Path) -> None:
     s.world.max_rounds = 1
     s.orchestration.enable_thought_phase = False
 
-    backend = FakeLLMBackend(responses=["not valid json"])
+    backend = FakeLLMBackend(responses=["not valid json"] * 2)
     SimulationEngine(s).run(backend, output_dir=tmp_path, run_id="pe")
     events = iter_events_jsonl(tmp_path / "pe" / "events.jsonl")
     err = [e for e in events if e.event_type == "error" and e.payload.get("stage") == "parse"]
-    assert len(err) == 1
+    assert len(err) == 2
     assert err[0].payload.get("raw") == "not valid json"
 
 
@@ -67,6 +67,7 @@ def test_engine_thought_event_when_enabled(tmp_path: Path) -> None:
     s.world.max_rounds = 1
     s.orchestration.enable_thought_phase = True
     s.agents[0].log_thoughts = True
+    s.agents[1].log_thoughts = False
 
     def fac(_i: int, _msgs: list[dict[str, str]]) -> str:
         return '{"thought":"planning","say":"hello","directed_at":null}'
