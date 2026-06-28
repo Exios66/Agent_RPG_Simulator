@@ -38,3 +38,17 @@ def test_set_router_model_if_reactive_sets_once():
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_set_router_model_if_reactive_noop_when_not_reactive():
+    scenario = build_random_scenario(seed=5, num_agents=2, max_rounds=1, turn_order="round_robin")
+    scenario.orchestration.reactive_router_model_id = None
+    set_router_model_if_reactive(scenario, "router-model")
+    assert scenario.orchestration.reactive_router_model_id is None
+
+
+def test_set_router_model_if_reactive_noop_when_already_set():
+    scenario = build_random_scenario(seed=6, num_agents=2, max_rounds=1, turn_order="reactive")
+    scenario.orchestration.reactive_router_model_id = "existing-router"
+    set_router_model_if_reactive(scenario, "new-router")
+    assert scenario.orchestration.reactive_router_model_id == "existing-router"
