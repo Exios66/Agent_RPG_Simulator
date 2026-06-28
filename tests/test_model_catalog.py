@@ -4,6 +4,8 @@ from agent_rpg.model_catalog import (
     HF_ROUTER_INSTRUCT_MODEL_IDS,
     default_model_id_for_execution,
     hf_router_model_entries,
+    label_to_id_map,
+    model_ids_for_widgets,
     warn_if_not_hf_router,
 )
 
@@ -31,3 +33,9 @@ def test_warn_if_not_hf_router() -> None:
     )
     assert bad == [DEFAULT_INSTRUCT_MODEL_ID]
     assert warn_if_not_hf_router([DEFAULT_INSTRUCT_MODEL_ID], execution_mode="local") == []
+
+
+def test_label_to_id_map_matches_widget_options() -> None:
+    mapping = label_to_id_map()
+    for label, repo_id in model_ids_for_widgets():
+        assert mapping[label] == repo_id
