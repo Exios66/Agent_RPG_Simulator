@@ -32,9 +32,32 @@ def test_assign_empty_pool_falls_back_to_default():
     assert all(a.model_id == DEFAULT_INSTRUCT_MODEL_ID for a in scenario.agents)
 
 
-def test_set_router_model_if_reactive_sets_once():
+def test_set_router_model_if_reactive_sets_once() -> None:
     scenario = build_random_scenario(seed=4, num_agents=2, max_rounds=1, turn_order="reactive")
     scenario.orchestration.reactive_router_model_id = None
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_set_router_model_if_reactive_noop_when_not_reactive() -> None:
+    scenario = build_random_scenario(seed=5, num_agents=2, max_rounds=1, turn_order="round_robin")
+    scenario.orchestration.reactive_router_model_id = None
+    set_router_model_if_reactive(scenario, "should-not-set")
+    assert scenario.orchestration.reactive_router_model_id is None
+
+
+def test_set_router_model_if_reactive_skips_when_already_set() -> None:
+    scenario = build_random_scenario(seed=6, num_agents=2, max_rounds=1, turn_order="reactive")
+    scenario.orchestration.reactive_router_model_id = "existing-router"
+    set_router_model_if_reactive(scenario, "new-router")
+    assert scenario.orchestration.reactive_router_model_id == "existing-router"
+
+
+def test_set_router_model_if_reactive_uses_explicit_model_id() -> None:
+    scenario = build_random_scenario(seed=7, num_agents=2, max_rounds=1, turn_order="reactive")
+    scenario.orchestration.reactive_router_model_id = None
+    assign_models_to_agents(scenario, ["stale/small", "other/model"], strategy="rotate")
+    set_router_model_if_reactive(scenario, "explicit/router-7b")
+    assert scenario.orchestration.reactive_router_model_id == "explicit/router-7b"
+

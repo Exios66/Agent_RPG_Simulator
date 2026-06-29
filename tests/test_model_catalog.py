@@ -31,3 +31,13 @@ def test_warn_if_not_hf_router() -> None:
     )
     assert bad == [DEFAULT_INSTRUCT_MODEL_ID]
     assert warn_if_not_hf_router([DEFAULT_INSTRUCT_MODEL_ID], execution_mode="local") == []
+
+
+def test_widget_label_maps_are_consistent() -> None:
+    from agent_rpg.model_catalog import label_to_id_map, model_ids_for_widgets
+
+    pairs = dict(model_ids_for_widgets())
+    rev = label_to_id_map()
+    assert pairs == rev
+    assert len(pairs) == len(rev)
+
