@@ -38,3 +38,33 @@ def test_set_router_model_if_reactive_sets_once():
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_reactive_router_syncs_after_pool_without_explicit_build_model():
+    """Pool assignment after build must not leave router on local-default 1.5B."""
+    from agent_rpg.model_catalog import DEFAULT_HF_INFERENCE_MODEL_ID, DEFAULT_INSTRUCT_MODEL_ID
+
+    scenario = build_random_scenario(seed=5, num_agents=3, max_rounds=1, turn_order="reactive")
+    assert scenario.orchestration.reactive_router_model_id is None
+    assign_models_to_agents(
+        scenario, [DEFAULT_HF_INFERENCE_MODEL_ID], strategy="rotate", rng=random.Random(0)
+    )
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == DEFAULT_HF_INFERENCE_MODEL_ID
+    assert all(a.model_id == DEFAULT_HF_INFERENCE_MODEL_ID for a in scenario.agents)
+    assert scenario.orchestration.reactive_router_model_id != DEFAULT_INSTRUCT_MODEL_ID
+
+
+def test_set_router_model_if_reactive_overrides_stale_build_pin():
+    """Explicit ``model_id`` must replace a router pinned at build time (e.g. 1.5B baseline)."""
+    scenario = build_random_scenario(
+        seed=6,
+        num_agents=2,
+        max_rounds=1,
+        turn_order="reactive",
+        model_id="Qwen/Qwen2.5-1.5B-Instruct",
+    )
+    assert scenario.orchestration.reactive_router_model_id == "Qwen/Qwen2.5-1.5B-Instruct"
+    assign_models_to_agents(scenario, ["Qwen/Qwen2.5-7B-Instruct"], strategy="rotate")
+    set_router_model_if_reactive(scenario, "Qwen/Qwen2.5-7B-Instruct")
+    assert scenario.orchestration.reactive_router_model_id == "Qwen/Qwen2.5-7B-Instruct"
