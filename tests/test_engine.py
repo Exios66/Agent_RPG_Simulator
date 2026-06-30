@@ -55,6 +55,30 @@ def test_engine_sqlite_mirror(tmp_path: Path):
     assert n >= 1
 
 
+def test_engine_sqlite_purges_run_id_on_rerun(tmp_path: Path):
+    """Reusing ``run_id`` must not leave stale SQLite rows from a prior run."""
+    s = load_scenario("examples/scenarios/minimal.yaml")
+    s.orchestration.enable_thought_phase = False
+    s.orchestration.max_rounds = 1
+    s.world.max_rounds = 1
+
+    def fac(_i: int, _msgs: list[dict[str, str]]) -> str:
+        return '{"thought":"","say":"ok","directed_at":null}'
+
+    backend = FakeLLMBackend(factory=fac)
+    db = tmp_path / "shared.sqlite"
+    eng = SimulationEngine(s)
+    eng.run(backend, output_dir=tmp_path / "a", run_id="same", sqlite_path=db)
+    eng.run(backend, output_dir=tmp_path / "b", run_id="same", sqlite_path=db)
+
+    import sqlite3
+
+    con = sqlite3.connect(db)
+    n = con.execute("select count(*) from events where run_id = 'same'").fetchone()[0]
+    jsonl_events = iter_events_jsonl(tmp_path / "b" / "same" / "events.jsonl")
+    assert n == len(jsonl_events)
+
+
 def test_local_backend_missing_raises(tmp_path: Path):
     s = load_scenario("examples/scenarios/minimal.yaml")
     s.agents[0].backend = "transformers_local"
