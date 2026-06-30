@@ -337,7 +337,9 @@ def build_random_scenario(
         enable_thought_phase=thought,
         memory_turns=int(mem),
         stop_phrase=stop,
-        reactive_router_model_id=mid if order == "reactive" else None,
+        # Leave router unset unless caller passed an explicit ``model_id``; multi-model pools
+        # assign agent models afterward and ``set_router_model_if_reactive`` picks the router.
+        reactive_router_model_id=mid if order == "reactive" and model_id is not None else None,
     )
 
     return ScenarioConfig(world=world, agents=agents, orchestration=orch)
