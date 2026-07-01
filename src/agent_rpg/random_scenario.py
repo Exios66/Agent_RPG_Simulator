@@ -337,7 +337,7 @@ def build_random_scenario(
         enable_thought_phase=thought,
         memory_turns=int(mem),
         stop_phrase=stop,
-        reactive_router_model_id=mid if order == "reactive" else None,
+        reactive_router_model_id=mid if order == "reactive" and model_id is not None else None,
     )
 
     return ScenarioConfig(world=world, agents=agents, orchestration=orch)
