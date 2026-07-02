@@ -2,8 +2,12 @@ from agent_rpg.model_catalog import (
     DEFAULT_HF_INFERENCE_MODEL_ID,
     DEFAULT_INSTRUCT_MODEL_ID,
     HF_ROUTER_INSTRUCT_MODEL_IDS,
+    SMALL_INSTRUCT_MODELS,
     default_model_id_for_execution,
     hf_router_model_entries,
+    label_to_id_map,
+    labels_by_id,
+    model_ids_for_widgets,
     warn_if_not_hf_router,
 )
 
@@ -31,3 +35,16 @@ def test_warn_if_not_hf_router() -> None:
     )
     assert bad == [DEFAULT_INSTRUCT_MODEL_ID]
     assert warn_if_not_hf_router([DEFAULT_INSTRUCT_MODEL_ID], execution_mode="local") == []
+
+
+def test_model_ids_for_widgets_matches_catalog() -> None:
+    expected = [(m["label"], m["id"]) for m in SMALL_INSTRUCT_MODELS]
+    assert model_ids_for_widgets() == expected
+
+
+def test_labels_by_id_round_trips_with_label_to_id_map() -> None:
+    by_id = labels_by_id()
+    by_label = label_to_id_map()
+    assert len(by_id) == len(SMALL_INSTRUCT_MODELS)
+    for model_id, label in by_id.items():
+        assert by_label[label] == model_id
