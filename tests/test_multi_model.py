@@ -38,3 +38,19 @@ def test_set_router_model_if_reactive_sets_once():
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_set_router_model_if_reactive_overrides_stale_build_default():
+    """Reactive router must follow pool assignment after multi-model setup."""
+    from agent_rpg.model_catalog import DEFAULT_HF_INFERENCE_MODEL_ID
+
+    scenario = build_random_scenario(seed=5, num_agents=3, max_rounds=1, turn_order="reactive")
+    assert scenario.orchestration.reactive_router_model_id is None
+    assign_models_to_agents(scenario, [DEFAULT_HF_INFERENCE_MODEL_ID], strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == DEFAULT_HF_INFERENCE_MODEL_ID
+
+
+def test_build_random_scenario_leaves_router_unset_without_explicit_model():
+    scenario = build_random_scenario(seed=6, num_agents=2, max_rounds=1, turn_order="reactive")
+    assert scenario.orchestration.reactive_router_model_id is None
