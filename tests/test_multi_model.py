@@ -38,3 +38,19 @@ def test_set_router_model_if_reactive_sets_once():
     assign_models_to_agents(scenario, ["r1", "r2"], strategy="rotate")
     set_router_model_if_reactive(scenario, "router-model")
     assert scenario.orchestration.reactive_router_model_id == "router-model"
+
+
+def test_set_router_model_if_reactive_overrides_build_pin():
+    """Router must follow post-assignment pool, not the model_id pinned at scenario build."""
+    scenario = build_random_scenario(
+        seed=5,
+        num_agents=2,
+        max_rounds=1,
+        turn_order="reactive",
+        model_id="Qwen/Qwen2.5-1.5B-Instruct",
+    )
+    assert scenario.orchestration.reactive_router_model_id == "Qwen/Qwen2.5-1.5B-Instruct"
+    pool = ["Qwen/Qwen2.5-7B-Instruct", "meta-llama/Meta-Llama-3-8B-Instruct"]
+    assign_models_to_agents(scenario, pool, strategy="rotate")
+    set_router_model_if_reactive(scenario, scenario.agents[0].model_id)
+    assert scenario.orchestration.reactive_router_model_id == scenario.agents[0].model_id
